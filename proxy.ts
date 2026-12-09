@@ -14,7 +14,9 @@ import { validateAdminSessionToken } from '@/lib/session-token';
  * 页面 HTML 不随 UA 变化（移动端判断在客户端做），因此不需要按设备分桶。
  */
 const PAGE_S_MAXAGE = 60;
-const PAGE_SWR = 300;
+// 发布后旧的 HTML 会指向已下线的 /_next/static chunk（白屏）。swr 拉太长等于把这个窗口
+// 延长到 5 分钟，所以压到 60s：最多 2 分钟陈旧，换部署安全。
+const PAGE_SWR = 60;
 const CACHEABLE_PREFIXES = [
   '/browse',
   '/category',
