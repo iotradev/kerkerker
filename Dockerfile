@@ -8,8 +8,13 @@ WORKDIR /app
 # 复制依赖文件
 COPY package.json package-lock.json* ./
 
+# 国内/受限网络下改用镜像源（可用 --build-arg NPM_REGISTRY=... 覆盖）
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+
 # 安装所有依赖（包括 devDependencies，构建时需要）
-RUN npm ci && \
+RUN npm config set registry "$NPM_REGISTRY" \
+      --location=global && \
+    npm ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 && \
     npm cache clean --force
 
 # ==================== 阶段 2: 构建应用 ====================

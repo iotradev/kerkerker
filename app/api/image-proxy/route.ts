@@ -103,7 +103,10 @@ async function tryStrategy(strategy: (typeof STRATEGIES)[number], url: string): 
       status: 200,
       headers: {
         'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=604800, stale-while-revalidate=86400',
+        // 图片按 sha256/sid 定位，内容不可变 —— 让浏览器直接吃本地缓存，
+        // 不再每次访问都发一次条件请求（原来 Vercel 会把 max-age 改回 0）。
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Vercel-CDN-Cache-Control': 'public, s-maxage=31536000, stale-while-revalidate=604800',
       },
     });
   } catch (error) {
