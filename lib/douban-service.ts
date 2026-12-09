@@ -5,7 +5,20 @@
  * 服务地址通过环境变量 NEXT_PUBLIC_DOUBAN_API_URL 配置
  */
 
-const DOUBAN_API_URL = process.env.NEXT_PUBLIC_DOUBAN_API_URL || 'https://iamyourfather.link0.me'
+const CONFIGURED_API_URL = (process.env.NEXT_PUBLIC_DOUBAN_API_URL || '').trim()
+const UPSTREAM_API_URL = CONFIGURED_API_URL || 'https://iamyourfather.link0.me'
+
+/**
+ * 浏览器走同源代理 `/api/douban/*`（Vercel 边缘缓存 + 免跨域，见
+ * app/api/douban/[...segments]/route.ts）；服务端（RSC/SSR）没有同源概念，直连上游。
+ * 上游微服务 1.2~1.5s 一次且不带缓存头，直连会让每个访客都等这么久。
+ * 设 NEXT_PUBLIC_DOUBAN_API_URL 可整体退回直连。
+ */
+const DOUBAN_API_URL = CONFIGURED_API_URL
+  ? UPSTREAM_API_URL
+  : typeof window === 'undefined'
+    ? UPSTREAM_API_URL
+    : '/api/douban'
 
 /**
  * 通用请求函数
