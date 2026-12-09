@@ -22,11 +22,45 @@ export interface ShortsListResponse {
   sources: { key: string; name: string }[];
 }
 
+/**
+ * 进程内 memo：短剧源是外部 AppleCMS，冷启动实测 1.5~4s（连数据库取源配置也要一次往返）。
+ * 热路径 60s 内直接命中内存，省掉 DB + 上游两次往返；边缘缓存 300s 打底。
+ */
+const MEMO_TTL_MS = 60_000;
+const MEMO_MAX_ENTRIES = 200;
+const memoCache = new Map<string, { at: number; body: unknown }>();
+
+function memoGet(key: string) {
+  const hit = memoCache.get(key);
+  if (!hit || Date.now() - hit.at > MEMO_TTL_MS) {
+    if (hit) memoCache.delete(key);
+    return null;
+  }
+  // 命中即续期访问顺序，超限时丢最旧
+  memoCache.delete(key);
+  memoCache.set(key, hit);
+  return hit.body;
+}
+
+function memoSet(key: string, body: unknown) {
+  if (memoCache.size >= MEMO_MAX_ENTRIES) {
+    const oldest = memoCache.keys().next().value;
+    if (oldest !== undefined) memoCache.delete(oldest);
+  }
+  memoCache.set(key, { at: Date.now(), body });
+}
+
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const page = searchParams.get("pg") || "1";
     const sourceKey = searchParams.get("source");
+
+    const memoKey = `${sourceKey || "auto"}:${page}`;
+    const cached = memoGet(memoKey);
+    if (cached) {
+      return NextResponse.json(cached, { headers: { "X-Memo": "hit" } });
+    }
 
     // 从数据库获取短剧源配置
     let sources: ShortDramaSource[];
@@ -90,7 +124,7 @@ export async function GET(request: NextRequest) {
           throw new Error("Empty list from source");
         }
 
-        return NextResponse.json({
+        const payload = {
           code: 200,
           msg: "success",
           data: {
@@ -108,7 +142,10 @@ export async function GET(request: NextRequest) {
             source: candidate.key,
             sources: sources.map((s) => ({ key: s.key, name: s.name })),
           },
-        });
+        };
+
+        memoSet(memoKey, payload);
+        return NextResponse.json(payload);
       } catch (e) {
         lastError = e;
         console.error(

@@ -234,30 +234,41 @@ export async function GET(
         headers: {
           'Content-Type': 'application/vnd.apple.mpegurl',
           'Cache-Control': 'public, max-age=300',
+          // 播放列表按集固定，给边缘 30s：新集上线 30s 内可见，重复观看直接命中
+          'Vercel-CDN-Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120',
           'Access-Control-Allow-Origin': '*',
         },
       });
     }
 
     // 对于视频流和其他内容，直接转发（支持Range请求）
+    // 分段路径含哈希、内容永不变化 → 无 Range 的整段请求允许边缘长期缓存；
+    // 带 Range 的 206 不进边缘缓存，避免切片串味。
+    const segmentHeaders: Record<string, string> = {
+      'Content-Type': contentType,
+      'Cache-Control': 'public, max-age=3600',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Range, Content-Type',
+      ...(response.headers.get('Content-Range') && {
+        'Content-Range': response.headers.get('Content-Range') || '',
+      }),
+      ...(response.headers.get('Content-Length') && {
+        'Content-Length': response.headers.get('Content-Length') || '',
+      }),
+      ...(response.headers.get('Accept-Ranges') && {
+        'Accept-Ranges': response.headers.get('Accept-Ranges') || '',
+      }),
+    };
+
+    if (!request.headers.get('range') && response.status === 200) {
+      segmentHeaders['Vercel-CDN-Cache-Control'] =
+        'public, s-maxage=31536000, stale-while-revalidate=86400';
+    }
+
     return new NextResponse(response.body, {
       status: response.status,
-      headers: {
-        'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=3600',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Access-Control-Allow-Headers': 'Range, Content-Type',
-        ...(response.headers.get('Content-Range') && {
-          'Content-Range': response.headers.get('Content-Range') || '',
-        }),
-        ...(response.headers.get('Content-Length') && {
-          'Content-Length': response.headers.get('Content-Length') || '',
-        }),
-        ...(response.headers.get('Accept-Ranges') && {
-          'Accept-Ranges': response.headers.get('Accept-Ranges') || '',
-        }),
-      },
+      headers: segmentHeaders,
     });
 
   } catch (error) {
