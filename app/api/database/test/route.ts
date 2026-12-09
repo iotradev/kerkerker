@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { MongoClient } from 'mongodb';
+import { requireAdmin } from '@/lib/require-admin';
 
 /**
  * 数据库连接测试 API
@@ -9,6 +10,8 @@ import { MongoClient } from 'mongodb';
  */
 export async function POST() {
   const startTime = Date.now();
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
   const uri = process.env.MONGODB_URI;
   
   if (!uri) {

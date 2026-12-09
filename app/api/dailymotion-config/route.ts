@@ -6,11 +6,14 @@ import {
   deleteDailymotionChannelFromDB,
   setDefaultDailymotionChannelInDB,
 } from '@/lib/dailymotion-config-db';
+import { requireAdmin } from '@/lib/require-admin';
 
 // GET - 获取所有频道配置（带 Redis 缓存）
 export async function GET() {
   try {
     const config = await getDailymotionConfigFromDB();
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
     return NextResponse.json({
       code: 200,
       message: 'Success',
@@ -32,6 +35,8 @@ export async function GET() {
 // POST - 更新配置（使用 MongoDB + Redis 缓存）
 export async function POST(request: NextRequest) {
   try {
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
     const body = await request.json();
 
     if (body.action === 'add') {

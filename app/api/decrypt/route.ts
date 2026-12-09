@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { requireAdmin } from '@/lib/require-admin';
 
 const PBKDF2_ITERATIONS = 100000;
 
@@ -106,6 +107,8 @@ function parseEncryptedString(input: string): EncryptedPackage {
 // POST - 解密配置
 export async function POST(request: NextRequest) {
   try {
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
     const body = await request.json();
     const { password, encryptedData, subscriptionUrl } = body;
 

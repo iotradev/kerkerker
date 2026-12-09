@@ -7,10 +7,13 @@ import {
   saveSelectedShortsSourceToDB,
 } from '@/lib/shorts-sources-db';
 import { ShortDramaSource } from '@/types/shorts-source';
+import { requireAdmin } from '@/lib/require-admin';
 
 // GET - 获取短剧视频源列表
 export async function GET(request: NextRequest) {
   try {
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
     const { searchParams } = request.nextUrl;
     const includeDisabled = searchParams.get('all') === 'true';
     
@@ -50,6 +53,8 @@ export async function GET(request: NextRequest) {
 // POST - 保存短剧视频源列表
 export async function POST(request: NextRequest) {
   try {
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
     const body = await request.json();
     const { sources, selected } = body;
     
@@ -99,6 +104,8 @@ export async function POST(request: NextRequest) {
 // PUT - 更新选中的短剧视频源
 export async function PUT(request: NextRequest) {
   try {
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
     const body = await request.json();
     const { selected } = body;
     

@@ -1,6 +1,7 @@
 // 获取默认播放器配置API
 import { NextResponse } from 'next/server';
 import type { PlayerConfig } from '../route';
+import { requireAdmin } from '@/lib/require-admin';
 
 // 默认配置
 const DEFAULT_CONFIG: PlayerConfig = {
@@ -72,6 +73,9 @@ const DEFAULT_CONFIG: PlayerConfig = {
 };
 
 export async function GET() {
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
+
   return NextResponse.json({
     code: 200,
     data: DEFAULT_CONFIG,

@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/constants/db';
+import { requireAdmin } from '@/lib/require-admin';
 
 export interface PlayerConfig {
   mode: 'iframe' | 'local' | 'auto'; // 播放器模式
@@ -150,6 +151,8 @@ export async function GET() {
 // 更新配置
 export async function POST(request: NextRequest) {
   try {
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
     const config: Partial<PlayerConfig> = await request.json();
 
     // 验证配置格式

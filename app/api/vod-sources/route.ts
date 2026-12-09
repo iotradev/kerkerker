@@ -7,6 +7,7 @@ import {
   saveSelectedVodSourceToDB,
 } from '@/lib/vod-sources-db';
 import { VodSource } from '@/types/drama';
+import { requireAdmin } from '@/lib/require-admin';
 
 // GET - 获取视频源列表
 export async function GET(request: NextRequest) {
@@ -50,6 +51,8 @@ export async function GET(request: NextRequest) {
 // POST - 保存视频源列表
 export async function POST(request: NextRequest) {
   try {
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
     const body = await request.json();
     const { sources, selected } = body;
     
@@ -99,6 +102,8 @@ export async function POST(request: NextRequest) {
 // PUT - 更新选中的视频源
 export async function PUT(request: NextRequest) {
   try {
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
     const body = await request.json();
     const { selected } = body;
     

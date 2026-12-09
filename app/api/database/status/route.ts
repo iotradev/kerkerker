@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDatabase, getMongoClient } from '@/lib/db';
+import { requireAdmin } from '@/lib/require-admin';
 
 /**
  * 数据库状态 API
@@ -9,6 +10,8 @@ import { getDatabase, getMongoClient } from '@/lib/db';
  */
 export async function GET() {
   const startTime = Date.now();
+  const unauthorized = await requireAdmin();
+  if (unauthorized) return unauthorized;
   
   try {
     const db = await getDatabase();
