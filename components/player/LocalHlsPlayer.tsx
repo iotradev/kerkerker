@@ -39,6 +39,9 @@ const MAX_NETWORK_RETRY = 3;
 const MAX_MEDIA_RETRY = 2;
 const MAX_KEY_ERROR = 5;
 
+/** 视频中转基址（Cloudflare Worker）。构建期注入，未配置时回退到同源代理。 */
+const RELAY_BASE = (process.env.NEXT_PUBLIC_VIDEO_RELAY ?? "").trim().replace(/\/+$/, "");
+
 export function LocalHlsPlayer({
   videoUrl,
   title,
@@ -61,6 +64,8 @@ export function LocalHlsPlayer({
   const [isClient, setIsClient] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [useDirectPlay, setUseDirectPlay] = useState(true);
+  // 代理模式下优先用 CF Worker 中转；Worker 不认识该主机（403）时回退同源代理
+  const [useRelay, setUseRelay] = useState(true);
   const [, setPlayMode] = useState<"direct" | "proxy" | "detecting">(
     "detecting"
   );
@@ -122,9 +127,12 @@ export function LocalHlsPlayer({
       if (!url) return "";
       if (url.startsWith("/api/video-proxy/")) return url;
       if (useDirectPlay) return url;
+      // 代理模式优先走 Cloudflare Worker 中转（NEXT_PUBLIC_VIDEO_RELAY）：
+      // 视频分段经 Vercel 函数转发既慢（每段 ~1s）又要算 Fast Origin Transfer。
+      if (RELAY_BASE && useRelay) return `${RELAY_BASE}/?url=${encodeURIComponent(url)}`;
       return `/api/video-proxy/${encodeURIComponent(url)}`;
     },
-    [useDirectPlay]
+    [useDirectPlay, useRelay]
   );
 
   // 设置错误状态
@@ -364,6 +372,8 @@ export function LocalHlsPlayer({
                       Hls,
                       useDirectPlay,
                       setUseDirectPlay,
+                      useRelay,
+                      setUseRelay,
                       setPlayMode,
                       setRetryCount,
                       setPlayerError
@@ -597,6 +607,8 @@ export function LocalHlsPlayer({
     Hls: any,
     useDirectPlay: boolean,
     setUseDirectPlay: (v: boolean) => void,
+    useRelay: boolean,
+    setUseRelay: (v: boolean) => void,
     setPlayMode: (v: "direct" | "proxy" | "detecting") => void,
     setRetryCount: (fn: (prev: number) => number) => void,
     setPlayerError: (
@@ -629,6 +641,14 @@ export function LocalHlsPlayer({
         console.log("🔄 直接播放失败（可能是CORS），切换到代理模式...");
         setUseDirectPlay(false);
         setPlayMode("proxy");
+        setRetryCount((prev) => prev + 1);
+        return;
+      }
+
+      // 代理模式：CF Worker 中转不认这个主机（403）或取流失败时，回退同源代理
+      if (!useDirectPlay && RELAY_BASE && useRelay && !is404) {
+        console.log("🔄 中转 Worker 未覆盖该主机，回退同源代理...");
+        setUseRelay(false);
         setRetryCount((prev) => prev + 1);
         return;
       }
