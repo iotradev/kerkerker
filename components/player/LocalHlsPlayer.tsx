@@ -43,6 +43,18 @@ const MAX_KEY_ERROR = 5;
 const RELAY_BASE = (process.env.NEXT_PUBLIC_VIDEO_RELAY ?? "").trim().replace(/\/+$/, "");
 
 /**
+ * 是否允许回退到 Vercel 函数代理（`/api/video-proxy`）。
+ *
+ * 默认 **关闭**：分片经 Vercel 函数转发会算 Fast Data Transfer，实测一集 45 分钟
+ * 1080p 约 900MB，几部剧就能吃掉 Hobby 的 100GB / 触发 Pro 的超量计费。
+ * 关掉后：直连能播就播（绝大多数 CDN 都返回 `Access-Control-Allow-Origin: *`），
+ * 直连被跨域挡住就提示换源，一分钱不花。
+ * 需要临时兼容某个只能走代理的源时，构建设 `NEXT_PUBLIC_VIDEO_PROXY_FALLBACK=1`。
+ */
+const VIDEO_PROXY_FALLBACK =
+  process.env.NEXT_PUBLIC_VIDEO_PROXY_FALLBACK === "1";
+
+/**
  * 中转不认的主机（CDN 拦 CF 出口 IP）记在 sessionStorage 里，
  * 同一会话内再播同一 CDN 就直接走同源代理，省掉一轮 ~20s 的重试等待。
  */
@@ -163,7 +175,8 @@ export function LocalHlsPlayer({
     (url: string) => {
       if (!url) return "";
       if (url.startsWith("/api/video-proxy/")) return url;
-      if (useDirectPlay) return url;
+      // 直连优先；代理兜底默认关闭（见 VIDEO_PROXY_FALLBACK 注释）
+      if (useDirectPlay || !VIDEO_PROXY_FALLBACK) return url;
       // 代理模式优先走 Cloudflare Worker 中转（NEXT_PUBLIC_VIDEO_RELAY）：
       // 视频分段经 Vercel 函数转发既慢（每段 ~1s）又要算 Fast Origin Transfer。
       if (RELAY_BASE && useRelay && !isRelayBlocked(url))
@@ -676,6 +689,16 @@ export function LocalHlsPlayer({
       const statusCode = data.response?.code;
 
       if (useDirectPlay && !is404 && !is403 && !statusCode) {
+        // 直连被跨域挡住（CDN 没给 ACAO / 预检失败）。
+        // 默认不回退 Vercel 代理 —— 那是按 GB 计费的，改用提示换源。
+        if (!VIDEO_PROXY_FALLBACK) {
+          setPlayerError(
+            "manifest",
+            "当前线路不允许跨域直连，请返回换一个播放源",
+            false
+          );
+          return;
+        }
         console.log("🔄 直接播放失败（可能是CORS），切换到代理模式...");
         setUseDirectPlay(false);
         setPlayMode("proxy");

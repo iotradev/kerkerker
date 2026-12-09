@@ -3,10 +3,27 @@ import { NextRequest, NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 /**
+ * 服务端总闸：视频代理的每个分片都在烧 Vercel 的 Fast Data Transfer 额度
+ * （一集 45 分钟 ≈ 900MB），默认关闭。播放器已改为直连优先，正常不会再打过来；
+ * 这里留一道闸，防止旧版本客户端/外部引用继续消耗额度。
+ * 需要临时开启时设环境变量 ALLOW_VIDEO_PROXY=1。
+ */
+function proxyDisabled(): NextResponse | null {
+  if (process.env.ALLOW_VIDEO_PROXY === '1') return null;
+  return NextResponse.json(
+    { code: 403, message: '视频代理已关闭（避免消耗 Vercel 流量额度）。请使用直连播放。' },
+    { status: 403, headers: { 'Cache-Control': 'no-store' } }
+  );
+}
+
+/**
  * 智能视频代理 v2
  * 支持 m3u8 播放列表重写
  */
 export async function GET(request: NextRequest) {
+  const blocked = proxyDisabled();
+  if (blocked) return blocked;
+
   try {
     const searchParams = request.nextUrl.searchParams;
     const videoUrl = searchParams.get('url');
