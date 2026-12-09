@@ -10,11 +10,15 @@ const UA =
 // 1) 直连源站（豆瓣图床直连即可访问，最快最稳）
 // 2) wsrv.nl 图片代理（源站有防盗链时的回退）
 // 注：旧版全部依赖 wsrv.link0.me，该域名已 NXDOMAIN，导致全站图片崩掉。
+// 时间预算压紧：原来是 10s+6s+6s，串起来加 sid 换图能到 20s+，实测有请求卡到 60s。
 const STRATEGIES: { name: string; build: (u: string) => string; timeout: number }[] = [
-  { name: 'direct', build: (u: string) => u, timeout: 10000 },
-  { name: 'wsrv.nl/q85', build: (u: string) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&output=webp&q=85`, timeout: 6000 },
-  { name: 'wsrv.nl/q100', build: (u: string) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&output=webp&q=100`, timeout: 6000 },
+  { name: 'direct', build: (u: string) => u, timeout: 5000 },
+  { name: 'wsrv.nl/q85', build: (u: string) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&output=webp&q=85`, timeout: 3500 },
+  { name: 'wsrv.nl/q100', build: (u: string) => `https://wsrv.nl/?url=${encodeURIComponent(u)}&output=webp&q=100`, timeout: 3500 },
 ];
+
+/** 整条请求的硬预算：超时就直接给占位图，不让 <img> 无限挂起 */
+const OVERALL_DEADLINE_MS = 12_000;
 
 // 已确认 NXDOMAIN 的图床域名：直接跳过取图尝试，省掉超时等待
 const DEAD_HOSTS = ['douban-images.aipan.me', 'wsrv.link0.me'];
@@ -49,11 +53,12 @@ async function resolveCoverBySid(sid: string): Promise<string | null> {
           Referer: 'https://m.douban.com/movie/',
           Accept: 'application/json',
         },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(4000),
       });
       if (!res.ok) continue;
       const data = (await res.json()) as { pic?: Record<string, string> };
       const pic = data?.pic ?? {};
+      // 优先小图：列表/首屏用不到大图，大图单张 300KB+，拖慢首屏
       const url = pic.normal || pic.large || pic.tiny;
       if (url) {
         COVER_CACHE.set(sid, { url, ts: Date.now(), negative: false });
@@ -127,6 +132,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Only http(s) URLs are supported' }, { status: 400 });
   }
 
+  let sourceHost = '';
+  try {
+    sourceHost = new URL(url).hostname;
+  } catch {
+    return NextResponse.json({ error: 'Invalid URL' }, { status: 400 });
+  }
+
   const tryAll = async (target: string): Promise<NextResponse | null> => {
     for (const strategy of STRATEGIES) {
       const result = await tryStrategy(strategy, target);
@@ -135,29 +147,31 @@ export async function GET(request: NextRequest) {
     return null;
   };
 
-  let sourceHost = '';
-  try {
-    sourceHost = new URL(url).hostname;
-  } catch {
-    return NextResponse.json({ error: 'Invalid URL' }, { status: 400 });
-  }
-
-  // 死域名没有尝试价值，直接走 sid 换图
-  if (!DEAD_HOSTS.includes(sourceHost)) {
-    const directResult = await tryAll(url);
-    if (directResult) return directResult;
-  }
-
-  // 原地址取不到（图床域名已死/防盗链）：用豆瓣 subject id 换回真实海报再试一次
-  if (sid && /^\d{4,12}$/.test(sid)) {
-    const realUrl = await resolveCoverBySid(sid);
-    if (realUrl && realUrl !== url) {
-      const fixedResult = await tryAll(realUrl);
-      if (fixedResult) return fixedResult;
+  const work = async (): Promise<NextResponse | null> => {
+    // 死域名没有尝试价值，直接走 sid 换图
+    if (!DEAD_HOSTS.includes(sourceHost)) {
+      const directResult = await tryAll(url);
+      if (directResult) return directResult;
     }
-  }
 
-  // 全部失败：回退占位图，<img> 永远拿得到一张图
-  console.error('Image proxy: all strategies failed for', url, sid ? `(sid=${sid})` : '');
+    // 原地址取不到（图床域名已死/防盗链）：用豆瓣 subject id 换回真实海报再试一次
+    if (sid && /^\d{4,12}$/.test(sid)) {
+      const realUrl = await resolveCoverBySid(sid);
+      if (realUrl && realUrl !== url) {
+        const fixedResult = await tryAll(realUrl);
+        if (fixedResult) return fixedResult;
+      }
+    }
+
+    return null;
+  };
+
+  // 硬 deadline：不论内部卡在哪个 fetch，超时一律返回占位图，避免 <img> 转圈几十秒
+  const deadline = new Promise<null>((resolve) => setTimeout(() => resolve(null), OVERALL_DEADLINE_MS));
+  const result = await Promise.race([work(), deadline]);
+
+  if (result) return result;
+
+  console.error('[image-proxy] 取图失败或超时', url, sid ? `(sid=${sid})` : '');
   return NextResponse.redirect(new URL(PLACEHOLDER, request.url), 307);
 }
