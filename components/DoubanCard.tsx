@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Play, Star } from 'lucide-react';
 import { DoubanMovie } from '@/types/douban';
+import { getImageUrl } from '@/lib/utils/image-utils';
 
 interface DoubanCardProps {
   movie: DoubanMovie;
@@ -15,8 +16,8 @@ export default function DoubanCard({ movie, onSelect, priority = false }: Douban
   const [imageError, setImageError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
  
-  // 豆瓣图片使用代理
-  const imageUrl = `/api/image-proxy?url=${encodeURIComponent(movie.cover)}`;
+  // 豆瓣图片使用代理（sid 用于图床域名失效时换回真实海报）
+  const imageUrl = getImageUrl(movie.cover, movie.id);
 
   return (
     <div

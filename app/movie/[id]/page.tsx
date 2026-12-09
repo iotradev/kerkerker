@@ -363,7 +363,7 @@ export default function MovieDetailPage() {
       <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
         <div className="absolute inset-0 bg-[#0a0a0a] z-0" />
         <img
-          src={getImageUrl(cover)}
+          src={getImageUrl(cover, doubanId)}
           alt={title}
           className="absolute inset-0 w-full h-full object-cover opacity-20 blur-3xl scale-110"
         />
@@ -472,7 +472,7 @@ export default function MovieDetailPage() {
             <div className="w-full max-w-[300px] mx-auto lg:w-[360px] shrink-0 animate-fade-in">
               <div className="aspect-2/3 rounded-2xl overflow-hidden shadow-2xl shadow-black/80 border border-white/10 relative group">
                 <img
-                  src={getImageUrl(cover)}
+                  src={getImageUrl(cover, doubanId)}
                   alt={title}
                   className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                 />
@@ -593,7 +593,7 @@ export default function MovieDetailPage() {
                           className="aspect-video rounded-lg overflow-hidden bg-white/5 hover:opacity-80 transition-opacity"
                         >
                           <img
-                            src={getImageUrl(photo.thumb || photo.image)}
+                            src={getImageUrl(photo.thumb || photo.image, doubanId)}
                             alt="剧照"
                             className="w-full h-full object-cover"
                           />
@@ -803,7 +803,7 @@ export default function MovieDetailPage() {
                     >
                       <div className="aspect-2/3 rounded-xl overflow-hidden bg-white/5 mb-2 border border-white/5 group-hover:border-red-500/50 transition-colors">
                         <img
-                          src={getImageUrl(rec.cover)}
+                          src={getImageUrl(rec.cover, rec.id)}
                           alt={rec.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />

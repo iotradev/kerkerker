@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Play } from 'lucide-react';
 import { Drama } from '@/types/drama';
+import { getImageUrl } from '@/lib/utils/image-utils';
 
 interface DramaCardProps {
   drama: Drama;
@@ -14,7 +15,7 @@ export default function DramaCard({ drama, onSelect }: DramaCardProps) {
 
   const getProxyImageUrl = (url: string) => {
     if (!url) return '';
-    return `//wsrv.nl/?url=${encodeURIComponent(url)}&w=400&h=600&fit=cover&output=webp`;
+    return getImageUrl(url);
   };
 
   return (

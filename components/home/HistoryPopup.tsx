@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
+import { getImageUrl } from "@/lib/utils/image-utils";
 import { History, ChevronRight, Play } from "lucide-react";
 
 // Popup 显示的最大数量
@@ -118,7 +119,7 @@ export function HistoryPopup() {
                       <div className="w-12 h-16 rounded overflow-hidden bg-gray-800 flex-shrink-0 relative">
                         {item.cover ? (
                           <img
-                            src={item.cover}
+                            src={getImageUrl(item.cover, item.id)}
                             alt={item.name}
                             className="w-full h-full object-cover"
                             referrerPolicy="no-referrer"

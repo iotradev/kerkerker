@@ -60,7 +60,7 @@ function CalendarCard({
   const [isLoading, setIsLoading] = useState(true);
 
   // 使用统一的图片处理工具
-  const imageUrl = getImageUrl(entry.poster || '');
+  const imageUrl = getImageUrl(entry.poster || '', entry.douban_id);
 
   const displayName = entry.show_name_cn || entry.show_name;
   const episodeInfo = entry.season_number > 0 

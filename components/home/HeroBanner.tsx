@@ -89,7 +89,7 @@ export function HeroBanner({
               <div className="absolute inset-0">
                 {/* 移动端：9:16 竖向海报 */}
                 <img
-                  src={getImageUrl(heroData.poster_vertical)}
+                  src={getImageUrl(heroData.poster_vertical, movie.id)}
                   alt={movie.title}
                   // 首张图片优先加载，其他懒加载
                   loading={index === 0 ? "eager" : "lazy"}
@@ -100,7 +100,7 @@ export function HeroBanner({
 
                 {/* PC端：16:9 横向海报 */}
                 <img
-                  src={getImageUrl(heroData.poster_horizontal)}
+                  src={getImageUrl(heroData.poster_horizontal, movie.id)}
                   alt={movie.title}
                   // 首张图片优先加载，其他懒加载
                   loading={index === 0 ? "eager" : "lazy"}

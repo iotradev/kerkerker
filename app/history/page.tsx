@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
+import { getImageUrl } from "@/lib/utils/image-utils";
 import {
   History,
   X,
@@ -243,7 +244,7 @@ export default function HistoryPage() {
                   {/* 封面图 */}
                   {item.cover && (
                     <img
-                      src={item.cover}
+                      src={getImageUrl(item.cover, item.id)}
                       alt={item.name}
                       className="w-full h-full object-cover"
                       loading="lazy"

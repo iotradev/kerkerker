@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
+import { getImageUrl } from "@/lib/utils/image-utils";
 import { History, X, ChevronRight } from "lucide-react";
 
 // 首页显示的最大数量
@@ -64,7 +65,7 @@ export function WatchHistory() {
                 {/* 封面图 */}
                 {item.cover && (
                   <img
-                    src={item.cover}
+                    src={getImageUrl(item.cover, item.id)}
                     alt={item.name}
                     className="w-full h-full object-cover"
                     loading="lazy"
