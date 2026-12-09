@@ -266,11 +266,17 @@ export function LocalHlsPlayer({
 
           if (!corsResult.success) {
             if (corsResult.reason === "cors") {
-              console.log("⚠️ CORS 不支持，切换到代理模式");
-              setUseDirectPlay(false);
-              setPlayMode("proxy");
-              setRetryCount((prev) => prev + 1);
-              return;
+              if (!VIDEO_PROXY_FALLBACK) {
+                // 代理兜底已关（会烧 Vercel 流量），探测失败也继续直连试试，
+                // 真正失败时 HLS 的错误分支会给出换源提示。
+                console.log("⚠️ CORS 预检失败，但未启用代理兜底，继续直连尝试");
+              } else {
+                console.log("⚠️ CORS 不支持，切换到代理模式");
+                setUseDirectPlay(false);
+                setPlayMode("proxy");
+                setRetryCount((prev) => prev + 1);
+                return;
+              }
             } else if (corsResult.reason === "expired") {
               console.log(
                 `⚠️ 视频源返回 HTTP ${corsResult.code}，可能是链接过期`

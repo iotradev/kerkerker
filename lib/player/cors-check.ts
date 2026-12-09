@@ -12,9 +12,12 @@ export async function checkCorsSupport(url: string): Promise<CorsCheckResult> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 3000);
 
+    // 用 GET + Range 取 2 字节，而不是 HEAD：
+    // 很多国内 VOD CDN 不实现 HEAD（直接 404/405），会把一条好链接误判成"过期"。
     const response = await fetch(url, {
-      method: "HEAD",
+      method: "GET",
       mode: "cors",
+      headers: { Range: "bytes=0-1" },
       signal: controller.signal,
     });
 
