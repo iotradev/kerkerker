@@ -42,6 +42,43 @@ const MAX_KEY_ERROR = 5;
 /** 视频中转基址（Cloudflare Worker）。构建期注入，未配置时回退到同源代理。 */
 const RELAY_BASE = (process.env.NEXT_PUBLIC_VIDEO_RELAY ?? "").trim().replace(/\/+$/, "");
 
+/**
+ * 中转不认的主机（CDN 拦 CF 出口 IP）记在 sessionStorage 里，
+ * 同一会话内再播同一 CDN 就直接走同源代理，省掉一轮 ~20s 的重试等待。
+ */
+const RELAY_BLOCKED_KEY = "nv_relay_blocked_hosts";
+
+function relayBlockedHosts(): string[] {
+  try {
+    const raw = sessionStorage.getItem(RELAY_BLOCKED_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function isRelayBlocked(url: string): boolean {
+  try {
+    return relayBlockedHosts().includes(new URL(url).host);
+  } catch {
+    return false;
+  }
+}
+
+function markRelayBlocked(url: string) {
+  try {
+    const host = new URL(url).host;
+    const list = relayBlockedHosts();
+    if (!list.includes(host)) {
+      list.push(host);
+      sessionStorage.setItem(RELAY_BLOCKED_KEY, JSON.stringify(list));
+    }
+  } catch {
+    // sessionStorage 不可用（隐私模式）时忽略
+  }
+}
+
 export function LocalHlsPlayer({
   videoUrl,
   title,
@@ -129,7 +166,8 @@ export function LocalHlsPlayer({
       if (useDirectPlay) return url;
       // 代理模式优先走 Cloudflare Worker 中转（NEXT_PUBLIC_VIDEO_RELAY）：
       // 视频分段经 Vercel 函数转发既慢（每段 ~1s）又要算 Fast Origin Transfer。
-      if (RELAY_BASE && useRelay) return `${RELAY_BASE}/?url=${encodeURIComponent(url)}`;
+      if (RELAY_BASE && useRelay && !isRelayBlocked(url))
+        return `${RELAY_BASE}/?url=${encodeURIComponent(url)}`;
       return `/api/video-proxy/${encodeURIComponent(url)}`;
     },
     [useDirectPlay, useRelay]
@@ -647,7 +685,8 @@ export function LocalHlsPlayer({
 
       // 代理模式：CF Worker 中转不认这个主机（403）或取流失败时，回退同源代理
       if (!useDirectPlay && RELAY_BASE && useRelay && !is404) {
-        console.log("🔄 中转 Worker 未覆盖该主机，回退同源代理...");
+        console.log("🔄 中转 Worker 取不到该 CDN，回退同源代理（本会话记住该主机）...");
+        markRelayBlocked(videoUrlRef.current || "");
         setUseRelay(false);
         setRetryCount((prev) => prev + 1);
         return;
